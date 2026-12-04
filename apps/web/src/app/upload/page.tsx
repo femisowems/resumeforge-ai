@@ -42,7 +42,8 @@ export default function UploadPage() {
     startGeneration, isGenerating, 
     generationStep, pollJobStatus,
     generatedResumeId, currentWarning,
-    preferredAiProvider, setPreferredAiProvider
+    preferredAiProvider, setPreferredAiProvider,
+    providerApiKey, setProviderApiKey, clearProviderApiKey
   } = useAppStore();
   
   const [isDragging, setIsDragging] = useState(false);
@@ -295,6 +296,44 @@ export default function UploadPage() {
               </button>
             ))}
           </div>
+
+          {/* BYOK: visitor's own provider key */}
+          {preferredAiProvider !== 'auto' ? (
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-slate-300">
+                Your {{ openai: 'OpenAI', anthropic: 'Anthropic', deepseek: 'DeepSeek', google: 'Google' }[preferredAiProvider] || preferredAiProvider} API key <span className="text-slate-500 font-normal">(optional)</span>
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={providerApiKey}
+                  onChange={(e) => setProviderApiKey(preferredAiProvider, e.target.value)}
+                  placeholder="Paste your API key"
+                  autoComplete="off"
+                  className="flex-1 bg-slate-900/50 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition-all"
+                />
+                {providerApiKey && (
+                  <button
+                    type="button"
+                    onClick={() => clearProviderApiKey(preferredAiProvider)}
+                    className="px-4 py-3 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors border border-slate-700/50"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Your key is stored only in this browser and is sent only with your request.
+                It is held in the processing queue just until your job finishes, then removed —
+                it is never saved with your documents. If you enter a key, generation runs on
+                this provider with your key only.
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 text-center">
+              Want to use your own API key instead of the shared one? Pick a specific engine above and a key field will appear.
+            </p>
+          )}
         </div>
 
         <div className="pt-2 flex flex-col items-center gap-6">

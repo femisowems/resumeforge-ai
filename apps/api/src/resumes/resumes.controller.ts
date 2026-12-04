@@ -17,6 +17,7 @@ export class ResumesController {
     @Body('jobDescription') jobDescription: string,
     @Body('resumeText') resumeText?: string,
     @Body('aiProvider') aiProvider?: string,
+    @Body('providerApiKey') providerApiKey?: string,
   ) {
     if (!file && !resumeText) {
       throw new BadRequestException('Resume file or text is required');
@@ -35,8 +36,9 @@ export class ResumesController {
       throw new BadRequestException('Could not extract text from resume');
     }
     
-    // Kick off the generation queue with the parsed text
-    const queueResult = await this.generationService.queueGeneration(text, jobDescription, aiProvider);
+    // Kick off the generation queue with the parsed text.
+    // providerApiKey (BYOK) is forwarded to the job only; it is never stored here.
+    const queueResult = await this.generationService.queueGeneration(text, jobDescription, aiProvider, providerApiKey);
 
     return {
       message: 'Resume parsing and generation queued successfully',

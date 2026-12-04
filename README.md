@@ -83,6 +83,13 @@ resumeforge-ai/
 2. **Configure environment**: Set up `.env` files in both `apps/web` and `apps/api`. Add `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, and `GEMINI_API_KEY` to `apps/api/.env`.
 3. **Run development**: `npm run dev`
 
+> **Bring your own key (optional):** visitors can enter their own provider API key on the
+> upload page (pick a specific AI engine first). The key is stored only in their browser,
+> sent only with their request, and held in the processing queue just until the job
+> finishes, after which the queue entry is removed. When a visitor supplies a key, that
+> request runs on that provider with their key only — the server keys above are used
+> only for visitors who don't supply one.
+
 Access the portal at **http://localhost:3000**.
 
 ---

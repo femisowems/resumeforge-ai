@@ -15,7 +15,8 @@ interface AppState {
   error: string | null;
   currentWarning: string | null;
   preferredAiProvider: string;
-  
+  providerApiKey: string;
+
   setResumeFile: (file: File | null) => void;
   setPastedResumeText: (text: string) => void;
   setJobDescription: (jd: string) => void;
@@ -24,7 +25,30 @@ interface AppState {
   setGeneratedResumeText: (text: string) => void;
   setGenerationStep: (step: AppState['generationStep']) => void;
   setPreferredAiProvider: (provider: string) => void;
+  setProviderApiKey: (provider: string, key: string) => void;
+  clearProviderApiKey: (provider: string) => void;
   reset: () => void;
+}
+
+// BYOK: visitor-supplied provider keys live only in this browser.
+export const BYOK_PROVIDERS = ['openai', 'anthropic', 'deepseek', 'google'] as const;
+const byokStorageKey = (provider: string) => `resumeforge.byok.${provider}`;
+
+export function readStoredApiKey(provider: string): string {
+  if (typeof window === 'undefined' || provider === 'auto') return '';
+  try {
+    return window.localStorage.getItem(byokStorageKey(provider)) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function findStoredByokSelection(): { provider: string; key: string } | null {
+  for (const provider of BYOK_PROVIDERS) {
+    const key = readStoredApiKey(provider);
+    if (key) return { provider, key };
+  }
+  return null;
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -40,14 +64,34 @@ export const useAppStore = create<AppState>((set, get) => ({
   error: null,
   currentWarning: null,
   preferredAiProvider: 'auto',
+  providerApiKey: '',
 
   setResumeFile: (file) => set({ resumeFile: file }),
   setPastedResumeText: (text) => set({ pastedResumeText: text }),
   setJobDescription: (jd) => set({ jobDescription: jd }),
-  setPreferredAiProvider: (provider) => set({ preferredAiProvider: provider }),
+  setPreferredAiProvider: (provider) => set({
+    preferredAiProvider: provider,
+    providerApiKey: readStoredApiKey(provider),
+  }),
+  setProviderApiKey: (provider, key) => {
+    try {
+      if (key) {
+        window.localStorage.setItem(byokStorageKey(provider), key);
+      } else {
+        window.localStorage.removeItem(byokStorageKey(provider));
+      }
+    } catch { /* storage unavailable — key simply won't persist */ }
+    set({ providerApiKey: key });
+  },
+  clearProviderApiKey: (provider) => {
+    try {
+      window.localStorage.removeItem(byokStorageKey(provider));
+    } catch { /* ignore */ }
+    set({ providerApiKey: '' });
+  },
   setGeneratedResumeText: (text) => set({ generatedResumeText: text }),
   startGeneration: async () => {
-    const { resumeFile, pastedResumeText, jobDescription, preferredAiProvider } = get();
+    const { resumeFile, pastedResumeText, jobDescription, preferredAiProvider, providerApiKey } = get();
     if (!resumeFile && !pastedResumeText.trim()) return;
 
     set({ isGenerating: true, generationStep: 'parsing', error: null });
@@ -60,7 +104,18 @@ export const useAppStore = create<AppState>((set, get) => ({
         formData.append('resumeText', pastedResumeText);
       }
       formData.append('jobDescription', jobDescription);
-      formData.append('aiProvider', preferredAiProvider);
+
+      // BYOK: if the visitor stored a key for a specific provider, that provider
+      // is used with their key (even if the engine selector is still on 'auto').
+      // With no stored key, the selector's provider is sent on its own and the
+      // server falls back to its configured keys.
+      const storedByok = preferredAiProvider === 'auto' ? findStoredByokSelection() : null;
+      const effectiveProvider = storedByok ? storedByok.provider : preferredAiProvider;
+      const effectiveKey = storedByok ? storedByok.key : providerApiKey;
+      formData.append('aiProvider', effectiveProvider);
+      if (effectiveProvider !== 'auto' && effectiveKey) {
+        formData.append('providerApiKey', effectiveKey);
+      }
 
       // Using the centralized backend API URL
       const response = await axios.post(api('resumes/upload'), formData, {
@@ -143,6 +198,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     generatedResumeId: null,
     aiModel: null,
     currentWarning: null,
-    preferredAiProvider: 'auto'
+    preferredAiProvider: 'auto',
+    providerApiKey: ''
+    // Note: BYOK keys in localStorage intentionally survive reset() — they are
+    // the visitor's own keys, cleared only via the Clear button on the upload page.
   }),
 }));

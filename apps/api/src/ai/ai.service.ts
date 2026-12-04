@@ -10,8 +10,42 @@ import { z } from 'zod';
 export class AiService {
   private readonly logger = new Logger(AiService.name);
 
+  // Instantiate a single provider with a caller-supplied (BYOK) key.
+  // Returns no models for an unknown provider so the caller can error cleanly.
+  private getByokModels(provider: string, userApiKey: string): { id: string; model: LanguageModel }[] {
+    const models: { id: string; model: LanguageModel }[] = [];
+    const p = provider.toLowerCase();
+
+    if (p === 'openai') {
+      const openai = createOpenAI({ apiKey: userApiKey });
+      models.push({ id: 'openai (gpt-4o-mini) [your key]', model: openai('gpt-4o-mini') });
+    }
+    if (p === 'anthropic') {
+      const anthropic = createAnthropic({ apiKey: userApiKey });
+      models.push({ id: 'anthropic (claude-3-5-sonnet-latest) [your key]', model: anthropic('claude-3-5-sonnet-latest') });
+    }
+    if (p === 'google') {
+      const google = createGoogleGenerativeAI({ apiKey: userApiKey });
+      models.push({ id: 'google (gemini-2.5-flash) [your key]', model: google('gemini-2.5-flash') });
+      models.push({ id: 'google (gemini-1.5-flash) [your key]', model: google('gemini-1.5-flash') });
+      models.push({ id: 'google (gemini-2.0-flash) [your key]', model: google('gemini-2.0-flash') });
+    }
+    if (p === 'deepseek') {
+      const deepseek = createDeepSeek({ apiKey: userApiKey });
+      models.push({ id: 'deepseek (deepseek-chat) [your key]', model: deepseek('deepseek-chat') });
+    }
+
+    return models;
+  }
+
   // Helper method to resolve available models in order of priority
-  private getAvailableModels(requestedProvider?: string): { id: string; model: LanguageModel }[] {
+  private getAvailableModels(requestedProvider?: string, userApiKey?: string): { id: string; model: LanguageModel }[] {
+    // BYOK: a visitor-supplied key runs ONLY its provider — never fall back to
+    // the operator's env keys for that request.
+    if (userApiKey && requestedProvider && requestedProvider !== 'auto') {
+      return this.getByokModels(requestedProvider, userApiKey);
+    }
+
     const models: { id: string; model: LanguageModel }[] = [];
 
     // Optional override order
@@ -79,7 +113,8 @@ export class AiService {
     resumeText: string, 
     jobDescription: string,
     requestedProvider?: string,
-    onWarning?: (warning: string) => void | Promise<void>
+    onWarning?: (warning: string) => void | Promise<void>,
+    userApiKey?: string
   ): Promise<{
     optimizedText: string;
     matchScore: number;
@@ -104,8 +139,13 @@ CRITICAL FORMATTING INSTRUCTION:
 The very first line of the "optimizedText" output MUST be the candidate's first and last name formatted as an H1 markdown header (e.g., "# John Doe"). The contact information MUST appear on the lines below the name. Do NOT put the name and contact info on the same line.
 `;
 
-    const models = this.getAvailableModels(requestedProvider);
+    const byok = !!(userApiKey && requestedProvider && requestedProvider !== 'auto');
+    const models = this.getAvailableModels(requestedProvider, userApiKey);
     let lastError: any = null;
+
+    if (byok && models.length === 0) {
+      throw new Error(`Unsupported AI provider for your own API key: ${requestedProvider}`);
+    }
 
     // Retry loop through all configured/available providers
     for (const { id, model } of models) {
@@ -127,8 +167,13 @@ The very first line of the "optimizedText" output MUST be the candidate's first 
         return { ...object, aiModel: id };
 
       } catch (error: any) {
-        this.logger.warn(`Model API ${id} failed. Attempting fallback if available. Error: ${error.message}`);
         lastError = error;
+        if (byok) {
+          // No fallback in BYOK mode: surface this provider's own error.
+          this.logger.warn(`Model API ${id} failed (visitor key). Error: ${error.message}`);
+          break;
+        }
+        this.logger.warn(`Model API ${id} failed. Attempting fallback if available. Error: ${error.message}`);
         if (onWarning) {
           try {
             await onWarning(`Provider ${id} unavailable. Switching to fallback AI...`);
@@ -143,6 +188,10 @@ The very first line of the "optimizedText" output MUST be the candidate's first 
     this.logger.error('All AI providers exhausted and failed', lastError?.stack);
     
     let errorMessage = 'Failed to generate resume optimization. All fallback providers are exhausted or out of service.';
+
+    if (byok) {
+      errorMessage = 'Generation using your own API key failed. Please check the key and try again.';
+    }
     
     // Attempt to stringify clean error messages if the API returned JSON inside the error message
     let parsedApiError = lastError?.message;
