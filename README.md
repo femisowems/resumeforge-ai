@@ -14,9 +14,14 @@ ResumeForge AI is a premium, AI-powered resume optimization platform designed fo
 - 🎭 **Premium Templates**: Instantly switch between **Classic, Modern, Minimalist, and Executive** styles with high-fidelity, professional previews.
 - 👀 **Live Preview**: Real-time "Page-on-Desk" preview synchronized with your edits.
 - 🎯 **AI-Driven Optimization**: Powered by OpenAI, Anthropic, DeepSeek, and Google Gemini to seamlessly inject perfect keywords and bridge skill gaps.
+- 🔒 **Local Analysis Mode**: A no-AI engine that runs entirely in your browser — no API key, no upload, nothing leaves your device (see below).
 - ⚡ **Sub-Minute Forging**: Generate a perfectly tailored draft from any PDF/DOCX in under 30 seconds.
 - 💎 **Smart Badges**: Automatic coloring of key skills and technologies for maximum impact.
 - 📥 **Enterprise Export**: High-fidelity PDF and DOCX downloads ready for submission.
+
+### 🔒 Local Analysis Mode (No AI)
+
+Pick **Local Analysis** in the engine selector and ResumeForge skips the AI entirely. A deterministic engine in the browser measures how well your resume covers the skills and keywords named in the job description, produces a match score, rebuilds your resume as clean, consistently formatted Markdown, and surfaces a Skills section built only from skills your resume already mentions. It is ATS analysis and polish, not an AI rewrite — it never rewords your sentences or invents experience, and the same inputs always produce the same score. Your resume is never uploaded.
 
 ### 🖼️ Template Previews
 

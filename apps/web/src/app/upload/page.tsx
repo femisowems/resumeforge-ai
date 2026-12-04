@@ -274,13 +274,14 @@ export default function UploadPage() {
         {/* AI Model Selector */}
         <div className="max-w-xl mx-auto space-y-4">
           <label className="block text-sm font-semibold text-slate-300 text-center">Select AI Engine</label>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 bg-slate-900/50 p-2 rounded-2xl border border-slate-800">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 bg-slate-900/50 p-2 rounded-2xl border border-slate-800">
             {[
               { id: 'auto', label: 'Auto (Fast)' },
               { id: 'openai', label: 'OpenAI (GPT-4o)' },
               { id: 'anthropic', label: 'Anthropic (Claude)' },
               { id: 'deepseek', label: 'DeepSeek (V3)' },
               { id: 'google', label: 'Google (Gemini)' },
+              { id: 'local', label: 'Local Analysis', sub: 'No AI — runs in your browser' },
             ].map(provider => (
               <button
                 key={provider.id}
@@ -293,12 +294,21 @@ export default function UploadPage() {
                 `}
               >
                 {provider.label}
+                {'sub' in provider && provider.sub && (
+                  <span className="block text-[10px] font-medium normal-case opacity-80 mt-0.5">{provider.sub}</span>
+                )}
               </button>
             ))}
           </div>
 
-          {/* BYOK: visitor's own provider key */}
-          {preferredAiProvider !== 'auto' ? (
+          {/* Local Analysis: no key, no upload */}
+          {preferredAiProvider === 'local' ? (
+            <p className="text-xs text-slate-500 leading-relaxed text-center bg-slate-900/50 border border-slate-800 rounded-xl px-4 py-3">
+              Runs entirely in your browser — no API key needed and your resume isn&apos;t uploaded.
+              Local mode analyses keyword coverage against the job description and polishes your
+              formatting; it doesn&apos;t rewrite your text.
+            </p>
+          ) : preferredAiProvider !== 'auto' ? (
             <div className="space-y-2">
               <label className="block text-sm font-semibold text-slate-300">
                 Your {{ openai: 'OpenAI', anthropic: 'Anthropic', deepseek: 'DeepSeek', google: 'Google' }[preferredAiProvider] || preferredAiProvider} API key <span className="text-slate-500 font-normal">(optional)</span>
@@ -384,7 +394,7 @@ export default function UploadPage() {
               <h3 className="text-2xl font-bold text-white font-outfit tracking-tight">
                 Forging Your Resume
                 <span className="block text-sm text-indigo-400 mt-1 font-inter font-medium tracking-wide">
-                  with {preferredAiProvider === 'auto' ? 'Auto Fallback Engine' : preferredAiProvider === 'openai' ? 'OpenAI (GPT-4o)' : preferredAiProvider === 'anthropic' ? 'Anthropic (Claude)' : preferredAiProvider === 'deepseek' ? 'DeepSeek (V3)' : 'Google (Gemini)'}
+                  with {preferredAiProvider === 'auto' ? 'Auto Fallback Engine' : preferredAiProvider === 'openai' ? 'OpenAI (GPT-4o)' : preferredAiProvider === 'anthropic' ? 'Anthropic (Claude)' : preferredAiProvider === 'deepseek' ? 'DeepSeek (V3)' : preferredAiProvider === 'local' ? 'Local Analysis (No AI)' : 'Google (Gemini)'}
                 </span>
               </h3>
               <p className="text-slate-400 text-sm font-medium h-5">
