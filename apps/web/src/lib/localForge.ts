@@ -435,6 +435,26 @@ function normalizeBodyLine(raw: string): string | null {
   return trimmed;
 }
 
+/**
+ * Insert a blank line before any plain (non-bullet) line that directly
+ * follows a bullet line. Without the separator, Markdown treats the plain
+ * line as a lazy continuation of the last bullet item and renders it glued
+ * onto the bullet's line — e.g. a job title following the previous role's
+ * bullets. With it, the plain line becomes its own paragraph, matching how
+ * the first heading line of a section is rendered.
+ */
+function separatePlainLinesAfterBullets(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const prev = out[out.length - 1];
+    if (prev !== undefined && prev.startsWith('- ') && !line.startsWith('- ')) {
+      out.push('');
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 function splitSkillItems(lines: string[]): string[] {
   const items: string[] = [];
   for (const raw of lines) {
@@ -631,7 +651,7 @@ export function forgeLocally(resumeText: string, jobDescription: string): LocalF
         emitSection('Skills', []);
       } else if (categorized && additions.length > 0) {
         const kept = section.lines.map(normalizeBodyLine).filter((l): l is string => !!l);
-        emitSection('Skills', [...kept, additions.join(', ')]);
+        emitSection('Skills', separatePlainLinesAfterBullets([...kept, additions.join(', ')]));
       } else {
         emitSection('Skills', [merged.join(', ')]);
       }
@@ -640,7 +660,7 @@ export function forgeLocally(resumeText: string, jobDescription: string): LocalF
 
     const lines = section.lines.map(normalizeBodyLine).filter((l): l is string => !!l);
     for (const l of lines) if (l.startsWith('- ')) allBullets.push(l.slice(2));
-    emitSection(section.title, lines);
+    emitSection(section.title, separatePlainLinesAfterBullets(lines));
   }
 
   if (!skillsEmitted && resumeSkills.length > 0) {
