@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import axios from 'axios';
 import { api } from '../lib/api';
+import { forgeLocally } from '../lib/localForge';
+import { extractResumeText } from '../lib/extractResumeText';
 
 interface AppState {
   resumeFile: File | null;
@@ -95,6 +97,36 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!resumeFile && !pastedResumeText.trim()) return;
 
     set({ isGenerating: true, generationStep: 'parsing', error: null });
+
+    // Local Analysis mode: everything runs in the browser — no upload, no
+    // API call, no polling. The result is written straight into the same
+    // store fields the results page already reads.
+    if (preferredAiProvider === 'local') {
+      try {
+        const resumeText = resumeFile ? await extractResumeText(resumeFile) : pastedResumeText;
+        if (!resumeText.trim()) {
+          throw new Error('Could not read any text from your resume. Try pasting the text instead.');
+        }
+        set({ generationStep: 'analyzing' });
+        // Brief pause so the "Analyzing locally…" state is perceptible.
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        const result = forgeLocally(resumeText, jobDescription);
+        set({
+          generatedResumeText: result.optimizedText,
+          matchScore: result.matchScore,
+          aiModel: result.aiModel,
+          generationStep: 'completed',
+        });
+      } catch (error) {
+        console.error('Local analysis failed:', error);
+        set({
+          isGenerating: false,
+          generationStep: 'failed',
+          error: error instanceof Error ? error.message : 'Local analysis failed. Please try again.',
+        });
+      }
+      return;
+    }
 
     try {
       const formData = new FormData();
