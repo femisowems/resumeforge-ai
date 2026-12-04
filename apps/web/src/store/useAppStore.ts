@@ -13,6 +13,7 @@ interface AppState {
   matchScore: number | null;
   generatedResumeText: string | null;
   generatedResumeId: string | null;
+  insights: string | null;
   aiModel: string | null;
   error: string | null;
   currentWarning: string | null;
@@ -62,6 +63,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   matchScore: null,
   generatedResumeText: null,
   generatedResumeId: null,
+  insights: null,
   aiModel: null,
   error: null,
   currentWarning: null,
@@ -96,7 +98,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { resumeFile, pastedResumeText, jobDescription, preferredAiProvider, providerApiKey } = get();
     if (!resumeFile && !pastedResumeText.trim()) return;
 
-    set({ isGenerating: true, generationStep: 'parsing', error: null });
+    set({ isGenerating: true, generationStep: 'parsing', error: null, insights: null });
 
     // Local Analysis mode: everything runs in the browser — no upload, no
     // API call, no polling. The result is written straight into the same
@@ -114,6 +116,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({
           generatedResumeText: result.optimizedText,
           matchScore: result.matchScore,
+          insights: result.insights || null,
           aiModel: result.aiModel,
           generationStep: 'completed',
         });
@@ -180,10 +183,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       console.log(`Polling status for ${jobId}:`, doc?.status);
       
       if (doc && doc.status === 'completed') {
-        set({ 
+        set({
           generationStep: 'completed',
           matchScore: doc.matchScore || 85,
           generatedResumeText: doc.resultText,
+          insights: doc.insights || null,
           aiModel: doc.aiModel,
         });
       } else if (doc && doc.status === 'failed') {
@@ -228,6 +232,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     matchScore: null,
     generatedResumeText: null,
     generatedResumeId: null,
+    insights: null,
     aiModel: null,
     currentWarning: null,
     preferredAiProvider: 'auto',

@@ -13,6 +13,7 @@ export interface GenerationJob {
   status: 'pending' | 'processing' | 'completed' | 'failed';
   resultText?: string;
   matchScore?: number;
+  insights?: string;
   aiModel?: string;
   error?: string;
   currentWarning?: string;
