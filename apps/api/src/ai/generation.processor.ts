@@ -21,7 +21,9 @@ export class GenerationProcessor extends WorkerHost {
     // Start timing
     const start = Date.now();
     try {
-      const { resumeText, jobDescription, jobId, aiProvider } = job.data;
+      // providerApiKey (BYOK) is used in-memory for this job only — it is never
+      // copied into any saved document below.
+      const { resumeText, jobDescription, jobId, aiProvider, providerApiKey } = job.data;
       
       this.logger.log(`Job ${jobId}: Forging resume...`);
       const result = await this.aiService.forgeResume(resumeText, jobDescription, aiProvider, async (warning) => {
@@ -29,7 +31,7 @@ export class GenerationProcessor extends WorkerHost {
         if (existingDoc) {
           this.documentsService.saveDocument(jobId, { ...existingDoc, currentWarning: warning });
         }
-      });
+      }, providerApiKey);
       
       this.logger.log(`Job ${jobId}: Finished in ${Date.now() - start}ms`);
 

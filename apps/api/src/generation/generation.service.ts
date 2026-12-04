@@ -13,7 +13,7 @@ export class GenerationService {
     private readonly documentsService: DocumentsService
   ) {}
 
-  async queueGeneration(resumeText: string, jobDescription: string, aiProvider?: string) {
+  async queueGeneration(resumeText: string, jobDescription: string, aiProvider?: string, providerApiKey?: string) {
     const jobId = randomUUID();
 
     this.documentsService.saveDocument(jobId, {
@@ -30,13 +30,20 @@ export class GenerationService {
     
     // In a real app we'd fetch the resume text from DB using a resumeId.
     // For this example, we'll pass the text directly.
+    // BYOK: a visitor-supplied providerApiKey rides in the job payload only.
+    // removeOnComplete/removeOnFail ensure the payload (and the key) is deleted
+    // from Redis as soon as the job finishes, one way or the other. The key is
+    // never written to the document store and never logged.
     await this.generationQueue.add('forge', {
       resumeText,
       jobDescription,
       jobId,
-      aiProvider
+      aiProvider,
+      ...(providerApiKey ? { providerApiKey } : {})
     }, {
       jobId, // Unique BullMQ job ID
+      removeOnComplete: true,
+      removeOnFail: true,
     });
 
     this.logger.log(`Queued generation job ${jobId}`);
